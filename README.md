@@ -2,6 +2,18 @@
 
 A self-hosted, phone-supervised multi-agent coding system. Send tasks from Telegram, agents build software, screenshots come back to your phone for review. All destructive actions require your approval before they run.
 
+---
+
+> **Built with Claude Code**
+> This project was designed and built almost entirely using [Claude Code](https://claude.ai/code) — Anthropic's agentic coding CLI. The system architecture, every module, and this README were produced through an iterative dialogue between a human and Claude Code acting as lead engineer, architect, and reviewer.
+
+> **Use at your own risk**
+> This software runs autonomous agents that read files, execute shell commands, make git commits, and can interact with external services. It is experimental. The authors accept no liability for data loss, unintended changes to your codebase, API costs, or any other consequences of running this software. Review the [approval gate](docs/architecture.md) configuration carefully before use.
+
+Licensed under the [Apache License 2.0](LICENSE).
+
+---
+
 ```
 You (Telegram)
      |
