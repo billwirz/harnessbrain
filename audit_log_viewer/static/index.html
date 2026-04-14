@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Audit Log Viewer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ═══════════════════════════ SIDEBAR ═══════════════════════════ -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+      <polyline points="14 2 14 8 20 8"/>
+      <line x1="16" y1="13" x2="8" y2="13"/>
+      <line x1="16" y1="17" x2="8" y2="17"/>
+      <polyline points="10 9 9 9 8 9"/>
+    </svg>
+    <span>Audit Viewer</span>
+  </div>
+
+  <nav class="sidebar-nav">
+    <a class="nav-link active" data-view="dashboard" href="#dashboard">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      Dashboard
+    </a>
+    <a class="nav-link" data-view="audit" href="#audit">
+      <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      Audit Log
+    </a>
+    <a class="nav-link" data-view="timeline" href="#timeline">
+      <svg viewBox="0 0 24 24"><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><path d="M4.93 4.93l2.83 2.83"/><path d="M16.24 16.24l2.83 2.83"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><path d="M4.93 19.07l2.83-2.83"/><path d="M16.24 7.76l2.83-2.83"/></svg>
+      Timeline
+    </a>
+    <a class="nav-link" data-view="state" href="#state">
+      <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+      State File
+    </a>
+    <a class="nav-link" data-view="logs" href="#logs">
+      <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      Server Log
+    </a>
+    <a class="nav-link" data-view="files" href="#files">
+      <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      File Browser
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <button id="refresh-btn" class="btn-icon" title="Refresh all data">
+      <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+    </button>
+    <span id="last-updated" class="last-updated">—</span>
+  </div>
+</aside>
+
+<!-- ═══════════════════════════ MAIN ═══════════════════════════ -->
+<main class="main-content">
+
+  <!-- ── TOAST ── -->
+  <div id="toast" class="toast" aria-live="polite"></div>
+
+  <!-- ══════════════════ DASHBOARD VIEW ══════════════════ -->
+  <section class="view active" id="view-dashboard">
+    <header class="view-header">
+      <h1>Dashboard</h1>
+      <span class="badge" id="dash-live-badge">Live</span>
+    </header>
+
+    <div class="stats-grid" id="stats-grid">
+      <div class="stat-card" id="stat-total">
+        <div class="stat-icon purple">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        </div>
+        <div>
+          <div class="stat-value" id="stat-total-val">—</div>
+          <div class="stat-label">Total Log Entries</div>
+        </div>
+      </div>
+      <div class="stat-card" id="stat-tools">
+        <div class="stat-icon blue">
+          <svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        </div>
+        <div>
+          <div class="stat-value" id="stat-tools-val">—</div>
+          <div class="stat-label">Tool Calls</div>
+        </div>
+      </div>
+      <div class="stat-card" id="stat-avg-dur">
+        <div class="stat-icon green">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </div>
+        <div>
+          <div class="stat-value" id="stat-avg-dur-val">—</div>
+          <div class="stat-label">Avg Tool Duration</div>
+        </div>
+      </div>
+      <div class="stat-card" id="stat-sessions">
+        <div class="stat-icon orange">
+          <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </div>
+        <div>
+          <div class="stat-value" id="stat-sessions-val">—</div>
+          <div class="stat-label">Active Sessions</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dashboard-row">
+      <!-- Tool usage bar chart -->
+      <div class="card chart-card">
+        <div class="card-header">
+          <h2>Tool Usage</h2>
+          <span class="card-sub">calls per tool type</span>
+        </div>
+        <div class="chart-wrap" id="tool-chart"></div>
+      </div>
+
+      <!-- Event type distribution -->
+      <div class="card chart-card">
+        <div class="card-header">
+          <h2>Event Distribution</h2>
+          <span class="card-sub">log entry types</span>
+        </div>
+        <div class="chart-wrap" id="event-chart"></div>
+      </div>
+    </div>
+
+    <!-- Recent activity mini-table -->
+    <div class="card">
+      <div class="card-header">
+        <h2>Recent Activity</h2>
+        <a class="card-action" data-view="audit" href="#audit">View all →</a>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="recent-table">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Event</th>
+              <th>Tool</th>
+              <th>Detail</th>
+            </tr>
+          </thead>
+          <tbody id="recent-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════ AUDIT LOG VIEW ══════════════════ -->
+  <section class="view" id="view-audit">
+    <header class="view-header">
+      <h1>Audit Log</h1>
+      <span id="audit-count" class="badge">0 entries</span>
+    </header>
+
+    <div class="toolbar">
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="audit-search" type="text" placeholder="Search events, tools, content…" autocomplete="off" />
+        <button id="audit-search-clear" class="btn-icon-small" title="Clear search">✕</button>
+      </div>
+      <div class="filter-group">
+        <label>Event</label>
+        <select id="audit-filter-event">
+          <option value="">All events</option>
+          <option value="pre_tool">pre_tool</option>
+          <option value="post_tool">post_tool</option>
+          <option value="agent_start">agent_start</option>
+          <option value="session_end">session_end</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Tool</label>
+        <select id="audit-filter-tool">
+          <option value="">All tools</option>
+        </select>
+      </div>
+      <button class="btn-secondary" id="audit-export-btn">
+        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Export CSV
+      </button>
+    </div>
+
+    <div class="card no-pad">
+      <div class="table-wrap table-full">
+        <table class="data-table" id="audit-table">
+          <thead>
+            <tr>
+              <th class="col-ts sortable active-sort" data-col="ts">Timestamp <span class="sort-arrow">↓</span></th>
+              <th class="col-ev sortable" data-col="event">Event <span class="sort-arrow">↕</span></th>
+              <th class="col-tool sortable" data-col="tool">Tool <span class="sort-arrow">↕</span></th>
+              <th class="col-detail">Detail</th>
+              <th class="col-actions"></th>
+            </tr>
+          </thead>
+          <tbody id="audit-tbody"></tbody>
+        </table>
+      </div>
+      <div class="table-footer">
+        <span id="audit-showing">Showing 0 of 0</span>
+        <div class="pagination" id="audit-pagination"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════ TIMELINE VIEW ══════════════════ -->
+  <section class="view" id="view-timeline">
+    <header class="view-header">
+      <h1>Timeline</h1>
+      <span class="badge">tool call sequences</span>
+    </header>
+
+    <div class="toolbar">
+      <div class="filter-group">
+        <label>Filter tool</label>
+        <select id="tl-filter-tool">
+          <option value="">All tools</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Show</label>
+        <select id="tl-limit">
+          <option value="50">Last 50 events</option>
+          <option value="100" selected>Last 100 events</option>
+          <option value="250">Last 250 events</option>
+          <option value="0">All events</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <div id="timeline-container" class="timeline-container"></div>
+      <div id="timeline-empty" class="empty-state hidden">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <p>No events match the current filter.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════ STATE VIEW ══════════════════ -->
+  <section class="view" id="view-state">
+    <header class="view-header">
+      <h1>Agent State</h1>
+      <span class="badge" id="state-session-count">0 sessions</span>
+    </header>
+
+    <div class="toolbar">
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="state-search" type="text" placeholder="Search session IDs, keys, values…" autocomplete="off" />
+        <button id="state-search-clear" class="btn-icon-small" title="Clear">✕</button>
+      </div>
+      <button class="btn-secondary" id="state-raw-btn">Toggle raw JSON</button>
+    </div>
+
+    <!-- Structured cards view -->
+    <div id="state-cards" class="state-cards-grid"></div>
+
+    <!-- Raw JSON view (hidden by default) -->
+    <div class="card hidden" id="state-raw-wrap">
+      <div class="card-header">
+        <h2>Raw agent_state.json</h2>
+      </div>
+      <pre class="code-block" id="state-raw-pre"></pre>
+    </div>
+  </section>
+
+  <!-- ══════════════════ SERVER LOG VIEW ══════════════════ -->
+  <section class="view" id="view-logs">
+    <header class="view-header">
+      <h1>Server Log</h1>
+      <span class="badge" id="log-line-count">0 lines</span>
+    </header>
+
+    <div class="toolbar">
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="log-search" type="text" placeholder="Filter log lines…" autocomplete="off" />
+        <button id="log-search-clear" class="btn-icon-small" title="Clear">✕</button>
+      </div>
+      <div class="filter-group">
+        <label>Level</label>
+        <select id="log-filter-level">
+          <option value="">All levels</option>
+          <option value="INFO">INFO</option>
+          <option value="WARNING">WARNING</option>
+          <option value="ERROR">ERROR</option>
+          <option value="DEBUG">DEBUG</option>
+        </select>
+      </div>
+      <label class="toggle-label">
+        <input type="checkbox" id="log-tail" checked />
+        Auto-scroll to bottom
+      </label>
+    </div>
+
+    <div class="card no-pad">
+      <div class="log-viewport" id="log-viewport">
+        <pre id="log-pre" class="log-pre"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════ FILE BROWSER VIEW ══════════════════ -->
+  <section class="view" id="view-files">
+    <header class="view-header">
+      <h1>File Browser</h1>
+      <span class="badge" id="file-count-badge">0 files</span>
+    </header>
+
+    <div class="toolbar">
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="file-search" type="text" placeholder="Filter files by name…" autocomplete="off" />
+        <button id="file-search-clear" class="btn-icon-small" title="Clear">✕</button>
+      </div>
+    </div>
+
+    <div class="files-layout">
+      <!-- File list panel -->
+      <div class="card file-list-card">
+        <div class="card-header">
+          <h2>runtime/</h2>
+        </div>
+        <ul class="file-list" id="file-list"></ul>
+      </div>
+
+      <!-- File content panel -->
+      <div class="card file-content-card" id="file-content-panel">
+        <div class="card-header" id="file-content-header">
+          <h2 id="file-content-title">Select a file</h2>
+          <div class="file-meta" id="file-content-meta"></div>
+        </div>
+        <div id="file-content-body">
+          <div class="empty-state" id="file-empty">
+            <svg viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
+            <p>Choose a file from the list to view its contents.</p>
+          </div>
+          <pre class="code-block" id="file-content-pre"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ══════════════════ ENTRY DETAIL MODAL ══════════════════ -->
+<div class="modal-overlay hidden" id="modal-overlay">
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-header">
+      <h2 id="modal-title">Entry Detail</h2>
+      <button class="modal-close" id="modal-close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

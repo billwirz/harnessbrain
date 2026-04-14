@@ -1,0 +1,64 @@
+{
+  "env": {
+    "PYTHONPATH": ".",
+    "PHASE": "1",
+    "APPROVAL_TIMEOUT_SECONDS": "1800",
+    "AGENTS_CONFIG": "config/agents.yaml",
+    "PROJECT_ROOT": "."
+  },
+  "permissions": {
+    "allow": [
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(git branch*)",
+      "Bash(pytest*)",
+      "Bash(python3 -m pytest*)",
+      "Bash(python3 orchestrator/main.py*)",
+      "Bash(python3 orchestrator/audit_hook.py*)",
+      "Bash(python3 tools/screenshot_tools.py*)",
+      "Read(*)"
+    ],
+    "deny": [
+      "Bash(rm *)",
+      "Bash(rm -rf*)",
+      "Bash(git push --force*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 orchestrator/audit_hook.py pre_tool \"Bash\" \"$CLAUDE_TOOL_INPUT\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 orchestrator/audit_hook.py post_tool \"Bash\" \"$CLAUDE_TOOL_OUTPUT\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 orchestrator/audit_hook.py session_end"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+# config/policy.yaml
+#
+# Approval gate and rate limiting policy.
+
+# Current build phase. Set PHASE env var to override.
+# Phase 1: read-only orchestrator, feature + test + review only
+# Phase 2: devops enabled, CI/CD active, staging deploys allowed
+# Phase 3: production deploys allowed
+phase: 1
+
+rate_limiting:
+  max_messages_per_hour: 10
+  window_seconds: 3600
+
+approval_gates:
+  # These tools always trigger a WhatsApp approval request
+  always_require_approval:
+    - git_commit
+    - git_push
+    - write_file
+    - delete_file
+    - aws_deploy
+
+  # Approval timeout — if no response within this many seconds, action is aborted
+  timeout_seconds: 1800
+
+# Agents disabled until a minimum phase
+phase_gates:
+  devops: 2
+  aws_deploy_production: 3

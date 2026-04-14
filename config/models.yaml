@@ -1,0 +1,142 @@
+# config/models.yaml
+#
+# Single source of truth for ALL model escalation chains.
+#
+# Two audiences: humans skimming, and agents that must act on this without asking.
+#
+# ── How it works ─────────────────────────────────────────────────────────────
+#
+#   Active profile is determined by:
+#     1. MODEL_PROFILE env var  (highest priority)
+#     2. active_profile field below  (default)
+#
+#   Each profile defines:
+#     capability_ladder  — ordered chain used by agents that have no override
+#                          (feature, test, review, devops)
+#     overrides          — per-component chains that differ from the ladder
+#
+#   Components with overrides:
+#     conversation  — single-turn CCL agent (shorter chain is fine)
+#     task_planner  — task decomposition LLM (no tools, JSON-only)
+#     ccl           — Conversational Command Layer inbound+outbound LLM
+#
+# ── Chain format ─────────────────────────────────────────────────────────────
+#
+#   Every entry is "provider/model", e.g. "openrouter/qwen/qwen3.6-plus".
+#   Provider is the first path segment; model is everything after the first /.
+#   All active entries must use the "openrouter" provider (cost visibility).
+#
+# ── Adding a new profile ──────────────────────────────────────────────────────
+#
+#   1. Add a new key under profiles:
+#   2. Set capability_ladder (required, must be non-empty)
+#   3. Set overrides for components that need a different chain
+#   4. Switch with MODEL_PROFILE=<name> or change active_profile below
+
+active_profile: free   # overridden by MODEL_PROFILE env var
+
+profiles:
+
+  # ── Paid profile ────────────────────────────────────────────────────────────
+  # Best-value paid models via OpenRouter.
+  # Cheapest → most capable; runtime escalates automatically on:
+  #   token/rate limit, capability exhaustion, VERDICT: FAIL.
+  paid:
+    capability_ladder:
+      - openrouter/qwen/qwen3.6-plus            # primary: capable and cheap
+      - openrouter/z-ai/glm-5.1                 # first fallback: stronger, still efficient
+      - openrouter/google/gemini-3.1-pro-preview  # last resort: top capability
+
+    # Components not listed here use capability_ladder.
+    overrides:
+      # architect: planning only — same models as ladder but skip weakest.
+      architect:
+        - openrouter/qwen/qwen3.6-plus
+        - openrouter/google/gemini-3.1-pro-preview
+      # tool_dispatcher: reliable JSON/function-call repair for malformed tool inputs.
+      tool_dispatcher:
+        - openrouter/qwen/qwen3.6-plus
+        - openrouter/google/gemini-3.1-pro-preview
+      conversation:
+        - openrouter/qwen/qwen3.6-plus
+        - openrouter/google/gemini-3.1-pro-preview
+      task_planner:
+        - openrouter/qwen/qwen3.6-plus
+        - openrouter/google/gemini-3.1-pro-preview
+      ccl:
+        - openrouter/qwen/qwen3.6-plus
+        - openrouter/google/gemini-3.1-pro-preview
+
+  # ── Free profile ────────────────────────────────────────────────────────────
+  # Free-tier models only via OpenRouter. Chain validated 2026-04-11 against
+  # the live /api/v1/models endpoint — all entries confirmed available.
+  # Runs strongest → weakest. Check scripts/check_free_models.py to refresh.
+  #
+  # Model selection criteria for the main ladder (feature/test/review agents):
+  #   - Must support tool/function calling
+  #   - Strong at code generation and structured reasoning
+  #   - Context ≥ 32K preferred (agents accumulate long message histories)
+  #
+  # If a model 404s or rate-limits, the runtime falls through automatically.
+  free:
+    capability_ladder:
+      - openrouter/qwen/qwen3-coder:free                          # primary: Qwen3-Coder, purpose-built for coding, 262K ctx
+      - openrouter/meta-llama/llama-3.3-70b-instruct:free         # second: Llama 3.3 70B, reliable tool calling, 65K ctx
+      - openrouter/nvidia/nemotron-3-super-120b-a12b:free         # third: Nemotron 120B, 262K ctx — best currently working
+      - openrouter/z-ai/glm-4.5-air:free                          # fifth: GLM 4.5, 131K ctx
+      - openrouter/google/gemma-4-26b-a4b-it:free                 # sixth: Gemma 4 26B, 262K ctx
+      - local/mistral-nemo                                         # ultimate fallback: local Ollama, no rate limits, offline-capable
+                                                                   # requires Ollama running: python scripts/setup_local_model.py
+                                                                   # disable with LOCAL_MODEL_ENABLED=0
+
+    # Components not listed here use capability_ladder.
+    # task_planner and ccl only need JSON output, no tool calling.
+    # Use instruction-tuned models that are reliable for structured output.
+    overrides:
+      # architect: reads codebase and outputs a structured plan; needs tool calling.
+      # Same chain as capability_ladder but skip the local fallback — architect
+      # is an optional step and we'd rather fail gracefully than block on Ollama.
+      architect:
+        - openrouter/qwen/qwen3-coder:free
+        - openrouter/meta-llama/llama-3.3-70b-instruct:free
+        - openrouter/nvidia/nemotron-3-super-120b-a12b:free
+        - openrouter/z-ai/glm-4.5-air:free
+        - openrouter/google/gemma-4-26b-a4b-it:free
+        - local/mistral-nemo
+
+      # tool_dispatcher: called when a model returns malformed/empty tool inputs.
+      # Prioritises models with reliable JSON/function-call output.
+      # Single-shot call (no loop) — used for parameter extraction only.
+      tool_dispatcher:
+        - openrouter/meta-llama/llama-3.3-70b-instruct:free   # best tool-calling on free tier
+        - openrouter/qwen/qwen3-coder:free                     # strong structured output
+        - openrouter/nvidia/nemotron-3-super-120b-a12b:free    # solid fallback
+        - local/mistral-nemo                                    # always available
+
+      conversation:
+        - openrouter/meta-llama/llama-3.3-70b-instruct:free
+        - openrouter/google/gemma-3-27b-it:free
+        - local/mistral-nemo
+      task_planner:
+        - openrouter/meta-llama/llama-3.3-70b-instruct:free
+        - openrouter/qwen/qwen3-next-80b-a3b-instruct:free
+        - openrouter/google/gemma-3-27b-it:free
+        - local/mistral-nemo
+      ccl:
+        - openrouter/meta-llama/llama-3.3-70b-instruct:free
+        - openrouter/qwen/qwen3-next-80b-a3b-instruct:free
+        - openrouter/google/gemma-3-27b-it:free
+        - local/mistral-nemo
+
+      # linter — used by scripts/llm_lint.py for AI-enhanced code review.
+      # Needs: structured JSON output, no tool calling, good at code analysis.
+      # Llama 3.3 70B leads (reliable structured output); Qwen3-Coder is
+      # excellent for code but sometimes verbose — used as first fallback.
+      # Local model as ultimate fallback so linting works fully offline.
+      linter:
+        - openrouter/meta-llama/llama-3.3-70b-instruct:free  # primary: best structured output
+        - openrouter/qwen/qwen3-coder:free                    # fallback: strong code analysis
+        - openrouter/nvidia/nemotron-3-super-120b-a12b:free   # third: large context if needed
+        - openrouter/z-ai/glm-4.5-air:free                   # fourth: reliable fallback
+        - openrouter/google/gemma-4-26b-a4b-it:free          # fifth: last cloud option
+        - local/mistral-nemo                                   # offline fallback

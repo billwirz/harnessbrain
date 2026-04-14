@@ -1,0 +1,111 @@
+# config/agents.yaml
+#
+# Per-agent configuration: tools, limits, prompts, phase gates.
+#
+# Model chains (primary model + fallback chain) have moved to config/models.yaml
+# and are loaded at runtime by config/models_loader.py.  Set MODEL_PROFILE=paid
+# (default) or MODEL_PROFILE=free to switch the active chain set.
+#
+# All inference goes through OpenRouter so every call is visible in the
+# credit dashboard (monitored via OPENROUTER_MANAGEMENT_KEY).
+
+agents:
+
+  feature:
+    max_tokens: 8192
+    temperature: 0.2
+    system_prompt_file: agents/prompts/feature_system.md
+    max_tool_calls: 40    # prevents runaway search_files loops (especially on fix runs)
+    tools_allowed:
+      - read_file
+      - write_file
+      - search_files
+      - run_shell
+      - git_status
+      - git_diff
+    tools_denied:
+      - git_push
+      - aws_deploy
+      - delete_file
+    phase_enabled_from: 1
+
+  test:
+    max_tokens: 8192
+    temperature: 0.1
+    system_prompt_file: agents/prompts/test_system.md
+    max_tool_calls: 30    # prevents endless pytest run loops; write + run ×10 is plenty
+    tools_allowed:
+      - read_file
+      - write_file
+      - run_shell
+    tools_denied:
+      - git_push
+      - aws_deploy
+    phase_enabled_from: 1
+
+  review:
+    max_tokens: 4096
+    temperature: 0.0
+    max_iterations: 8    # review reads files + runs tests once; 8 is generous
+    max_tool_calls: 8    # hard cap enforced in agent_runner (prompt alone not reliable)
+    system_prompt_file: agents/prompts/review_system.md
+    tools_allowed:
+      - read_file
+      - search_files
+      - run_shell
+      - git_diff
+      - take_screenshot
+    tools_denied:
+      - write_file
+      - git_push
+      - aws_deploy
+    phase_enabled_from: 1
+
+  # architect agent — runs before feature; reads the codebase and produces a
+  # concise IMPLEMENTATION PLAN injected into the feature task description.
+  # Read-only tools only; low budget (planning, not coding).
+  architect:
+    max_tokens: 2048
+    temperature: 0.1
+    system_prompt_file: agents/prompts/architect_system.md
+    max_iterations: 8
+    max_tool_calls: 8
+    tools_allowed:
+      - list_files
+      - read_file
+      - search_files
+      - git_status
+      - git_diff
+    tools_denied:
+      - write_file
+      - delete_file
+      - git_push
+      - aws_deploy
+      - run_shell
+    phase_enabled_from: 1
+
+  # conversation agent — used by the Conversational Command Layer (CCL)
+  # for inbound intent parsing and outbound humanization.
+  # Not an agentic loop agent; called as a single-turn LLM call in
+  # bridge/conversational_layer.py.
+  conversation:
+    max_tokens: 512
+    temperature: 0.2
+    # No tools, no system_prompt_file — prompts are embedded in the CCL module
+    phase_enabled_from: 1
+
+  devops:
+    max_tokens: 4096
+    temperature: 0.0
+    system_prompt_file: agents/prompts/devops_system.md
+    tools_allowed:
+      - read_file
+      - run_shell
+      - git_status
+      - git_diff
+      - git_commit
+      - git_push
+      - aws_deploy
+    tools_denied: []
+    requires_approval: true
+    phase_enabled_from: 2

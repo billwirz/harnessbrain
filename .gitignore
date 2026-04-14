@@ -1,0 +1,25 @@
+.env
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+*.egg-info/
+.venv/
+venv/
+node_modules/
+cdk.out/
+/tmp/
+*.png
+agent_state.json
+agent_audit.jsonl
+settings.local.json
+runtime/*
+!runtime/.gitkeep
+workspaces/*
+!workspaces/.gitkeep
+
+# Publish tooling — lives in the working repo, not committed or published
+scripts/sync_harnessbrain.py

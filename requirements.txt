@@ -1,0 +1,37 @@
+# Core AI
+anthropic>=0.40.0
+openai>=1.30.0
+httpx>=0.27.0
+mistralai>=2.3.0
+google-genai>=1.0.0
+
+# Data validation
+pydantic>=2.7.0
+
+# Telegram bridge
+python-telegram-bot>=21.0
+
+# Screenshot
+playwright>=1.44.0
+
+# AWS
+aws-cdk-lib>=2.140.0
+constructs>=10.3.0
+boto3>=1.34.0
+
+# Testing
+pytest>=8.2.0
+pytest-asyncio>=0.23.0
+pytest-mock>=3.14.0
+moto[dynamodb,s3]>=5.0.0
+
+# Utilities
+pyyaml>=6.0.1
+python-dotenv>=1.0.1
+structlog>=24.1.0
+
+# Linting & formatting (also used by scripts/llm_lint.py and pre-commit hooks)
+ruff>=0.11.0          # fast linter + formatter (replaces flake8/isort/pyupgrade)
+mypy>=1.10.0          # static type checking
+types-PyYAML>=6.0.0   # mypy stubs for pyyaml (silences import-untyped warning)
+pre-commit>=3.7.0     # git hook management (run: pre-commit install)

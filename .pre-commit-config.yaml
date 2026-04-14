@@ -1,0 +1,65 @@
+# .pre-commit-config.yaml
+#
+# Pre-commit hooks — runs on every `git commit`.
+#
+# Two audiences: humans and agents.
+#
+# ── Install ──────────────────────────────────────────────────────────────────
+#   pip install pre-commit
+#   pre-commit install          # installs the git hook
+#   pre-commit run --all-files  # manual full-repo run
+#
+# ── Hook layers ──────────────────────────────────────────────────────────────
+#   1. ruff-format   — enforces consistent formatting (black-compatible)
+#   2. ruff-check    — fast lint: style, imports, bugs, bandit security rules
+#   3. llm-lint      — project-specific AST checks (CLAUDE.md rules) +
+#                      optional LLM AI analysis via free model chain
+#
+# ── LLM analysis in llm-lint ─────────────────────────────────────────────────
+#   • Runs automatically if OPENROUTER_API_KEY is set in the environment.
+#   • Uses free models only (config/models.yaml → linter component).
+#   • Advisory by default (findings printed, commit not blocked).
+#   • Set LLM_LINT_STRICT=1 to block commits on critical/high LLM findings.
+#   • Set LLM_LINT_SKIP=1 to disable LLM entirely (AST checks still run).
+#
+# ── Updating hook versions ───────────────────────────────────────────────────
+#   pre-commit autoupdate
+
+repos:
+
+  # ── 1. Ruff format (must run before ruff check to avoid formatting conflicts)
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.11.5
+    hooks:
+      - id: ruff-format
+        name: ruff format (enforce consistent style)
+        types_or: [python, pyi]
+
+  # ── 2. Ruff check (lint + auto-fix safe issues)
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.11.5
+    hooks:
+      - id: ruff
+        name: ruff check (lint — style, imports, bugs, security)
+        args:
+          - --fix                  # auto-fix safe issues in-place
+          - --exit-non-zero-on-fix # fail after auto-fix so dev re-stages the edits
+        types_or: [python, pyi]
+
+  # ── 3. LLM-enhanced lint (CLAUDE.md AST rules + AI analysis)
+  - repo: local
+    hooks:
+      - id: llm-lint
+        name: "llm-lint (CLAUDE.md rules + AI analysis)"
+        entry: python scripts/llm_lint.py
+        # Pass staged files as positional args (pre-commit default behaviour).
+        # The script also reads the staged diff internally for LLM context.
+        language: python
+        types: [python]
+        pass_filenames: true
+        # Skip if no Python files changed
+        require_serial: false
+        # Additional Python deps the hook needs (installed in hook venv)
+        additional_dependencies:
+          - openai>=1.30.0
+          - pyyaml>=6.0.1

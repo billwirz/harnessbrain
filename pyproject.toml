@@ -1,0 +1,136 @@
+# pyproject.toml
+#
+# Central project config.  Two audiences: humans skimming and agents acting.
+#
+# ── Tool coverage ─────────────────────────────────────────────────────────────
+#   ruff   — fast linting + formatting (replaces flake8, isort, pyupgrade)
+#   mypy   — static type checking
+#   pytest — test runner
+#
+# ── Running ───────────────────────────────────────────────────────────────────
+#   ruff check .          # lint
+#   ruff format .         # format
+#   mypy orchestrator/    # type-check a package
+#   pytest                # all tests
+#   python scripts/llm_lint.py --all   # LLM-enhanced audit
+
+[project]
+name = "agent-coding-pyramid"
+version = "0.1.0"
+description = "Self-hosted multi-agent coding system with free-tier LLM capability escalation"
+requires-python = ">=3.10"
+
+# ── Ruff ─────────────────────────────────────────────────────────────────────
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+# Exclude generated / vendored dirs
+exclude = [
+    ".git",
+    "__pycache__",
+    "workspaces/",
+    "runtime/",
+    "infra/cdk.out/",
+    ".venv",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes (undefined names, unused imports, etc.)
+    "I",    # isort (import ordering)
+    "B",    # flake8-bugbear (likely bugs and design issues)
+    "C4",   # flake8-comprehensions (simplify list/dict/set comprehensions)
+    "UP",   # pyupgrade (modernise syntax for target Python version)
+    "SIM",  # flake8-simplify (unnecessary branches, redundant conditions)
+    "S",    # flake8-bandit security rules (subprocess, injection, etc.)
+    "PIE",  # flake8-pie (misc cleanups)
+    "RET",  # flake8-return (return value consistency)
+    "TID",  # flake8-tidy-imports (banned relative imports)
+    "PTH",  # flake8-pathlib (prefer pathlib over os.path)
+    "PERF", # perflint (performance anti-patterns)
+    "LOG",  # flake8-logging (correct logging calls)
+    "G",    # flake8-logging-format (% vs f-string in log calls)
+]
+ignore = [
+    # Formatting — let ruff-format own these
+    "E501",   # line too long
+    # Project-accepted patterns
+    "S101",   # assert in non-test code (used for invariants)
+    "S603",   # subprocess without shell=True (fine — we always construct args lists)
+    "S607",   # partial executable path (fine — relies on PATH)
+    "B008",   # function call in default argument (pydantic Field())
+    "RET504", # unnecessary assignment before return
+    "SIM108", # ternary instead of if/else (sometimes clearer as if/else)
+    # Logging format — % is idiomatic with structlog
+    "G004",   # f-string in log call (structlog accepts both)
+    # pathlib style — PTH123 (open vs Path.open) is cosmetic; CLAUDE.md only
+    # requires encoding="utf-8", not a specific open() API style.  Other PTH
+    # rules (os.path.join, os.path.dirname) remain active — they matter more.
+    "PTH123", # open() → Path.open() cosmetic; encoding already enforced by AST check
+    # URL-open audit — S310 flags legitimate HTTPS calls to OpenRouter/Ollama.
+    # The codebase only contacts known external services; no file:// risk.
+    "S310",   # urllib URL open audit (HTTPS to known APIs is intended)
+    # try-except-pass — used intentionally as graceful degradation
+    # (optional telemetry, optional UI updates). Advisory only.
+    "S110",   # try-except-pass (intentional graceful degradation)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**"    = ["S101", "S106", "S105", "B011", "S108"]
+"scripts/**"  = ["S603", "S605", "S607", "T201"]
+"infra/**"    = ["S"]
+# shell_tools.py intentionally uses shell=True for Windows CMD translation.
+# Safe: the codebase never passes raw user input here — only translated equivalents.
+"tools/shell_tools.py" = ["S602", "S605"]
+
+[tool.ruff.lint.isort]
+known-first-party = [
+    "agents", "bridge", "config", "orchestrator", "providers", "tools",
+]
+split-on-trailing-comma = true
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+
+# ── Mypy ─────────────────────────────────────────────────────────────────────
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+warn_return_any = false        # too noisy with dynamic provider responses
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = false    # providers use broad ignores for openai SDK types
+disallow_untyped_defs = false  # gradual adoption — flag per package below
+strict = false
+
+# Type-check core packages strictly; relax for legacy/external-heavy code
+[[tool.mypy.overrides]]
+module = ["orchestrator.*", "bridge.*"]
+disallow_untyped_defs = true
+warn_return_any = true
+
+[[tool.mypy.overrides]]
+module = ["providers.*", "tools.*", "config.*"]
+disallow_untyped_defs = false  # heavy use of openai SDK; types incomplete
+
+[[tool.mypy.overrides]]
+module = ["tests.*", "scripts.*"]
+disallow_untyped_defs = false
+ignore_errors = false
+
+# ── Pytest ───────────────────────────────────────────────────────────────────
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths  = ["tests"]
+addopts    = "-ra -q"
+
+# ── Bandit (standalone, if run directly) ─────────────────────────────────────
+# Note: bandit rules are also covered by ruff's S* rules above.
+# Run standalone with: bandit -r orchestrator/ bridge/ providers/ tools/
+[tool.bandit]
+exclude_dirs = ["tests", "scripts", "infra", "workspaces", "runtime"]
+skips = ["B101", "B603", "B607"]

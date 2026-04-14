@@ -1,0 +1,9 @@
+{
+  "app": "python3 infra/app.py",
+  "context": {
+    "region": "us-east-1",
+    "@aws-cdk/aws-apigateway:usagePlanKeyOrderInsensitiveId": true,
+    "@aws-cdk/aws-lambda:recognizeLayerVersion": true,
+    "@aws-cdk/aws-cloudfront:defaultSecurityPolicyTLSv1.2_2021": true
+  }
+}
